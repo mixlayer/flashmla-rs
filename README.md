@@ -7,7 +7,7 @@ prefill and decode without depending on libtorch, pybind11, or Python extension 
 
 - Rust with Cargo, edition 2024 support.
 - NVIDIA CUDA Toolkit with `nvcc` available through `CUDA_HOME`, `CUDA_ROOT`, `CUDA_PATH`, or `PATH`.
-- An SM90/Hopper or SM100/Blackwell datacenter GPU for kernel execution.
+- An SM90 (Hopper), SM100 (Blackwell B200), or SM103 (Blackwell B300) GPU for kernel execution.
 - CUDA 12.8 or newer for SM90; the upstream `sm_100f` sources require CUDA 12.9 or newer.
 - Git submodules initialized, including FlashMLA's nested CUTLASS submodule.
 - Linux build environment with a C++20-capable host compiler, `ar`, and CUDA driver/runtime
@@ -29,12 +29,13 @@ Build and test the workspace:
 cargo test --workspace
 CUDA_COMPUTE_CAP=90 cargo test --workspace
 CUDA_COMPUTE_CAP=100 cargo test --workspace
+CUDA_COMPUTE_CAP=103 cargo test --workspace
 ```
 
 When neither `CUDA_COMPUTE_CAP` nor `FLASHMLA_ARCHS` is set, the build queries all GPUs reported
-by `nvidia-smi` and selects their common compute capability. A mixed-architecture host is rejected
-because one `flashmla-sys` artifact contains exactly one architecture. CI, cross-compilation, and
-container builds without a visible GPU should continue to set the target explicitly.
+by `nvidia-smi` and selects their common build target. SM100 and SM103 both select SM100f.
+Auto-detection rejects hosts whose GPUs require different build targets. Set the target explicitly
+for CI, cross-compilation, and container builds without a visible GPU.
 
 Run the GPU smoke tests explicitly on the matching architecture:
 
@@ -61,8 +62,8 @@ FLASHMLA_ROOT=/path/to/FlashMLA CUDA_COMPUTE_CAP=100 cargo test --workspace
 
 Useful build variables:
 
-- `CUDA_COMPUTE_CAP=90` or `100`: deterministically selects the SM90a or SM100f build path.
-- `FLASHMLA_ARCHS=sm90a` or `sm100f`: equivalent explicit single-architecture selection.
+- `CUDA_COMPUTE_CAP=90` selects SM90a. `CUDA_COMPUTE_CAP=100` or `103` selects SM100f.
+- `FLASHMLA_ARCHS=sm90a` selects SM90a. `FLASHMLA_ARCHS=sm100f` or `sm103` selects SM100f.
 - `FLASHMLA_ROOT=/path/to/FlashMLA`: overrides the vendored submodule.
 - `FLASHMLA_BUILD_DIR=/path/to/cache`: controls where CUDA object files and the static archive are
   written.
@@ -119,7 +120,7 @@ Status values:
 - `Planned`: expected, but not wired yet.
 - `Unsupported`: intentionally not supported for this project/upstream combination.
 
-| Kernel | SM90 / Hopper | SM100 / Blackwell | SM120 / SM121 |
+| Kernel | SM90 / Hopper | SM100 and SM103 / Blackwell | SM120 / SM121 |
 | --- | --- | --- | --- |
 | Sparse BF16 prefill | Done: C ABI, Rust wrapper, Candle API, smoke test | Done: architecture-specific dispatch, validation, and B200 smoke test | Unsupported |
 | Sparse BF16-query / FP8-cache decode | Done: C ABI, Rust wrapper, Candle plan/run API, smoke test | Done: both planning branches, decode dispatch, combine, and graph-capture B200 smoke test | Unsupported |
@@ -139,5 +140,5 @@ Status values:
 - SM100 V32 cache blocks use a byte pitch divisible by 656. MODEL1 keeps its 584-byte logical row
   layout but each cache block must be padded so the block pitch is divisible by the upstream TMA
   stride of 576 bytes.
-- SM90a and SM100f are separate compile-time targets. The C ABI rejects a current device whose
-  exact compute capability does not match the compiled target before launching a kernel.
+- The C ABI checks the current device before launch. SM90a accepts compute capability 9.0 and
+  SM100f accepts 10.0 or 10.3.

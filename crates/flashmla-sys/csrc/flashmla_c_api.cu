@@ -107,14 +107,14 @@ flashmla_status_t validate_current_device() {
   }
 #if defined(FLASHMLA_TARGET_SM100)
   constexpr int target_major = 10;
-  constexpr int target_minor = 0;
+  const bool compatible_minor = props.minor == 0 || props.minor == 3;
   constexpr const char* target_name = "SM100f";
 #else
   constexpr int target_major = 9;
-  constexpr int target_minor = 0;
+  const bool compatible_minor = props.minor == 0;
   constexpr const char* target_name = "SM90a";
 #endif
-  if (props.major != target_major || props.minor != target_minor) {
+  if (props.major != target_major || !compatible_minor) {
     return set_error(
       FLASHMLA_STATUS_UNSUPPORTED_ARCH,
       std::string("FlashMLA library was built for ") + target_name +
