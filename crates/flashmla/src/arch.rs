@@ -5,7 +5,7 @@ use crate::{Error, Result};
 pub enum Arch {
     /// Hopper datacenter GPUs compiled with `sm_90a`.
     Sm90a,
-    /// Blackwell datacenter GPUs compiled with `sm_100f`.
+    /// Blackwell SM100 and SM103 GPUs using the `sm_100f` target.
     Sm100f,
 }
 
@@ -14,12 +14,12 @@ impl Arch {
     pub fn from_compute_capability(major: u32, minor: u32) -> Result<Self> {
         match (major, minor) {
             (9, 0) => Ok(Self::Sm90a),
-            (10, 0) => Ok(Self::Sm100f),
+            (10, 0 | 3) => Ok(Self::Sm100f),
             (12, 0 | 1) => Err(Error::UnsupportedArch(
                 "SM120/SM121 are intentionally unsupported by upstream FlashMLA".to_string(),
             )),
             _ => Err(Error::UnsupportedArch(format!(
-                "expected SM90 or SM100, got compute capability {major}.{minor}"
+                "expected SM90, SM100, or SM103, got compute capability {major}.{minor}"
             ))),
         }
     }
@@ -41,6 +41,7 @@ mod tests {
     fn accepts_supported_architectures() {
         assert_eq!(Arch::from_compute_capability(9, 0).unwrap(), Arch::Sm90a);
         assert_eq!(Arch::from_compute_capability(10, 0).unwrap(), Arch::Sm100f);
+        assert_eq!(Arch::from_compute_capability(10, 3).unwrap(), Arch::Sm100f);
     }
 
     #[test]

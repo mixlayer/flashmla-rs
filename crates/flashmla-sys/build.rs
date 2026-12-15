@@ -310,7 +310,7 @@ fn parse_arch(value: &str, source: &str) -> Result<Arch, String> {
 
     match normalized.as_str() {
         "90" | "90a" | "sm90" | "sm90a" | "compute90a" => Ok(Arch::Sm90a),
-        "100" | "100f" | "sm100" | "sm100f" | "compute100f" => Ok(Arch::Sm100f),
+        "100" | "100f" | "sm100" | "sm100f" | "compute100f" | "103" | "sm103" => Ok(Arch::Sm100f),
         "120" | "121" | "sm120" | "sm121" => Err(format!(
             "{source}={value:?} is unsupported by upstream FlashMLA sparse MLA"
         )),
@@ -507,11 +507,19 @@ enum Arch {
 
 #[cfg(test)]
 mod tests {
-    use super::{Arch, parse_detected_archs};
+    use super::{Arch, parse_arch, parse_detected_archs};
 
     #[test]
-    fn detects_homogeneous_sm100_gpus() {
+    fn detects_sm100f_compatible_gpus() {
         assert_eq!(parse_detected_archs("10.0\n10.0\n").unwrap(), Arch::Sm100f);
+        assert_eq!(parse_detected_archs("10.3\n10.3\n").unwrap(), Arch::Sm100f);
+        assert_eq!(parse_detected_archs("10.0\n10.3\n").unwrap(), Arch::Sm100f);
+    }
+
+    #[test]
+    fn explicit_sm103_selects_sm100f() {
+        assert_eq!(parse_arch("103", "CUDA_COMPUTE_CAP").unwrap(), Arch::Sm100f);
+        assert_eq!(parse_arch("sm103", "FLASHMLA_ARCHS").unwrap(), Arch::Sm100f);
     }
 
     #[test]
